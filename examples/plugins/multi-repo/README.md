@@ -15,7 +15,7 @@ At session creation the bridge queries the thread's bb CLI for the environment, 
 
 For fresh instructions after edits, start a new thread or use Handoff. Codex 0.179.0 can retain earlier instructions on resume and fork. Provider context limits still apply.
 
-DSH 0.3.0-rc.4 rejects the ACP `additionalDirectories` option. The plugin passes rules and skill roots through the DSH profile. It leaves file access permissions and requests for approval to DSH and bb.
+DSH 0.3.0-rc.4 rejects the ACP `additionalDirectories` option. The plugin uses a temporary DSH profile patch for instructions, skills and per-session write access to the directories bb authorizes, including linked worktree metadata. DSH keeps its sandbox mode and approval settings. After changing folders or permissions, start a new thread. DSH accepts directory grants only, so operations on individual shared Git files such as `packed-refs` may still require approval. On Windows the grants apply to file tools only.
 
 OMP Multi uses the built-in OMP provider's ACP launch settings. It passes a temporary directory containing a uniquely named Markdown rule with `alwaysApply: true` via `--extension` and adds the extra skills via `--skill`. This preserves OMP's own `APPEND_SYSTEM.md` and keeps the rule text out of process arguments. Custom OMP prompt templates must include `alwaysApplyRules` for the instructions to appear. OMP requires a description in each skill's front matter. Explicit skills take priority over same-named skills discovered by OMP.
 

@@ -5,5 +5,5 @@ import { prepareDsh } from "./dsh.js";
 export const experimental_providerBridge = withFolderContext(
   acp,
   prepareDsh,
-  false,
+  "check-roots",
 );

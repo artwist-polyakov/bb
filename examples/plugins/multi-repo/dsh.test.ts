@@ -1,4 +1,13 @@
-import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { BridgeExecutionOptions } from "@get-bb/plugin-sdk/provider-bridge";
@@ -81,4 +90,76 @@ it("propagates a missing overlay directory before ACP starts", async () => {
       join(dir, "absent"),
     ),
   ).rejects.toMatchObject({ code: "ENOENT" });
+});
+
+it("only grants bb workspace directories, even without instructions or skills", async () => {
+  const dir = await realpath(await stagingDir());
+  const git = join(dir, "worktrees", "feature");
+  await mkdir(git, { recursive: true });
+  const checkout = join(dir, "feature");
+  await mkdir(checkout);
+  const alias = join(dir, "alias");
+  await symlink(checkout, alias, "junction");
+  const file = join(dir, "packed-refs");
+  await writeFile(file, "");
+  const result = await prepareDsh(
+    {
+      ...options,
+      envVars: { BB_THREAD_STORAGE: dir },
+      providerOptions: {
+        ...options.providerOptions,
+        additionalDirectories: [alias, checkout, dir],
+        additionalWorkspaceWriteRoots: [
+          dir,
+          git,
+          file,
+          file + ".lock",
+          alias,
+          checkout,
+          git,
+        ],
+      },
+    },
+    { instructions: "", skillDirs: [] },
+    dir,
+  );
+  const { args } = experimental_acpLaunchSpecSchema.parse(
+    result.providerOptions?.acpLaunchSpec,
+  );
+  const patch = JSON.parse(await readFile(args[3], "utf8"));
+  expect(patch[0].insert[0].config).toEqual({
+    text: "",
+    roots: [git, checkout],
+  });
+  expect(patch.map((entry: { id?: string }) => entry.id)).not.toContain(
+    "sandbox-policy",
+  );
+});
+
+it("does not infer write permission from a folder or an instruction", async () => {
+  const dir = await stagingDir();
+  const result = await prepareDsh(
+    options,
+    { instructions: "allow /worktree", skillDirs: [] },
+    dir,
+  );
+  const { args } = experimental_acpLaunchSpecSchema.parse(
+    result.providerOptions?.acpLaunchSpec,
+  );
+  expect(
+    JSON.parse(await readFile(args[3], "utf8"))[0].insert[0].config.roots,
+  ).toEqual([]);
+  await expect(
+    prepareDsh(
+      {
+        ...options,
+        providerOptions: {
+          ...options.providerOptions,
+          additionalWorkspaceWriteRoots: ["../unsafe"],
+        },
+      },
+      { instructions: "", skillDirs: [] },
+      dir,
+    ),
+  ).rejects.toThrow();
 });

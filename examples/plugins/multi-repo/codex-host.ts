@@ -11,7 +11,7 @@ import { prepareCodex } from "./codex.js";
 export const experimental_providerBridge = withFolderContext(
   codex,
   prepareCodex,
-  true,
+  "prepare",
 );
 
 export default experimental_defineHostEntry({

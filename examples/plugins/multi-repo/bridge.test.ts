@@ -20,12 +20,12 @@ const session = {
   },
 };
 
-function harness() {
+function harness(policy: "prepare" | "check-roots" = "prepare") {
   const forwarded = vi.fn<(line: string) => void>();
   const bridge = withFolderContext(
     { handleLine: forwarded },
     prepareCodex,
-    true,
+    policy,
   );
   bridge.start?.({
     tempDir: "/temp",
@@ -105,3 +105,47 @@ it("never forwards a session to the agent if collecting instructions fails", asy
   );
   expect(forwarded).not.toHaveBeenCalled();
 });
+
+it.each(["turn/start", "turn/steer"])(
+  "blocks stale DSH permissions on %s",
+  async (method) => {
+    const { send, forwarded } = harness("check-roots");
+    const output = vi.spyOn(process.stdout, "write").mockReturnValue(true);
+    vi.mocked(resolveFolders).mockResolvedValue(["/workspace", "/api"]);
+    vi.mocked(collectContext).mockResolvedValue({
+      instructions: "",
+      skillDirs: [],
+    });
+    const options = {
+      ...session.options,
+      providerOptions: {
+        additionalDirectories: ["/api"],
+        additionalWorkspaceWriteRoots: ["/api"],
+      },
+    };
+    send("thread/start", { ...session, options });
+    await vi.waitFor(() => expect(forwarded).toHaveBeenCalledTimes(1));
+    const turn = {
+      threadId: "t",
+      providerThreadId: "new",
+      input: [],
+      clientRequestId: "creq_abcdefghij",
+      expectedTurnId: "running",
+    };
+    send(method, { ...turn, options });
+    await vi.waitFor(() => expect(forwarded).toHaveBeenCalledTimes(2));
+    send(method, {
+      ...turn,
+      options: {
+        ...options,
+        providerOptions: { additionalDirectories: ["/api"] },
+      },
+    });
+    await vi.waitFor(() =>
+      expect(output).toHaveBeenCalledWith(
+        expect.stringContaining("workspace permissions changed"),
+      ),
+    );
+    expect(forwarded).toHaveBeenCalledTimes(2);
+  },
+);

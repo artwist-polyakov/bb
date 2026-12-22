@@ -11,7 +11,7 @@ import { prepareOmp } from "./omp.js";
 export const experimental_providerBridge = withFolderContext(
   acp,
   prepareOmp,
-  false,
+  "pass",
 );
 
 export default experimental_defineHostEntry({

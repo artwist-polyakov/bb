@@ -27,22 +27,44 @@ const request = z
 const opening = new Set(["thread/start", "thread/resume", "thread/fork"]);
 const stop = z.object({ threadId: z.string(), intent: z.string().optional() });
 
+function workspace({ providerOptions }: BridgeExecutionOptions) {
+  return JSON.stringify([
+    providerOptions?.additionalDirectories,
+    providerOptions?.additionalWorkspaceWriteRoots,
+  ]);
+}
+
 export function withFolderContext(
   bridge: ProviderBridgeDefinition,
   prepare: Prepare,
-  prepareOnTurn: boolean,
+  turnPolicy: "prepare" | "check-roots" | "pass",
 ) {
   let tempDir: string;
-  const sessions = new Map<string, FolderContext>();
+  const sessions = new Map<
+    string,
+    { context: FolderContext; workspace: string }
+  >();
   const { sendError } = createBridgeIo();
 
   async function handleRequest(message: z.infer<typeof request>) {
-    if (message.method === "turn/start") {
+    if (message.method === "turn/start" || message.method === "turn/steer") {
       const params = turnStartParamsSchema.parse(message.params);
-      const context = sessions.get(params.threadId);
-      if (!context)
+      const session = sessions.get(params.threadId);
+      if (!session)
         throw new Error("Multi-repo context is missing. Reopen the session.");
-      params.options = await prepare(params.options, context, tempDir);
+      if (
+        turnPolicy === "check-roots" &&
+        workspace(params.options) !== session.workspace
+      )
+        throw new Error(
+          "The workspace permissions changed. Start a new thread with the current folders.",
+        );
+      if (turnPolicy === "prepare")
+        params.options = await prepare(
+          params.options,
+          session.context,
+          tempDir,
+        );
       bridge.handleLine(JSON.stringify({ ...message, params }));
       return;
     }
@@ -50,7 +72,11 @@ export function withFolderContext(
     sessions.delete(params.threadId);
     const context = await collectContext(await resolveFolders(params), tempDir);
     params.options = await prepare(params.options, context, tempDir);
-    if (prepareOnTurn) sessions.set(params.threadId, context);
+    if (turnPolicy !== "pass")
+      sessions.set(params.threadId, {
+        context,
+        workspace: workspace(params.options),
+      });
     bridge.handleLine(JSON.stringify({ ...message, params }));
   }
 
@@ -80,7 +106,8 @@ export function withFolderContext(
       }
       if (
         opening.has(message.method) ||
-        (message.method === "turn/start" && prepareOnTurn)
+        (message.method === "turn/start" && turnPolicy !== "pass") ||
+        (message.method === "turn/steer" && turnPolicy === "check-roots")
       )
         runBridgeRequest({ request: message, sendError, handleRequest });
       else bridge.handleLine(line);
