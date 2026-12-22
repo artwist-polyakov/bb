@@ -6,7 +6,7 @@ export default function plugin(bb: BbPluginApi) {
     id: "dsh-multi",
     displayName,
     family: "acp",
-    icon: "Layers",
+    icon: "./icon.svg",
     experimental_bridgeOptions: {
       acpLaunchSpec: {
         displayName,

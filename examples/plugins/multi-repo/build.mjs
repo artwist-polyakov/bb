@@ -1,19 +1,42 @@
 import { execFileSync } from "node:child_process";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import toolbox from "@hugeicons/core-free-icons/ToolboxIcon";
 import { build } from "esbuild";
 import { codexBridgePlugin } from "./codex-build.mjs";
 
+const codex = await readFile(
+  "../../../plugins/provider-codex/icons/codex.svg",
+  "utf8",
+);
+const dsh = `<g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  ${toolbox.map(([, { d }]) => `<path d="${d}"/>`).join("\n  ")}
+</g>`;
+
+function multiIcon(base) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+  <clipPath id="base"><path d="M0 0H24V13.5L18 10.5L10.5 14.25V24H0Z"/></clipPath>
+  <g clip-path="url(#base)">${base}</g>
+  <path d="M12 16L18 13L24 16L18 19ZM12 18L18 21L24 18V20.5L18 23.5L12 20.5Z"/>
+</svg>\n`;
+}
+
 const { version } = JSON.parse(await readFile("package.json", "utf8"));
-for (const [agent, displayName] of [
-  ["codex", "Codex Multi"],
-  ["dsh", "DSH ACP Multi"],
+for (const [agent, displayName, icon] of [
+  ["codex", "Codex Multi", codex],
+  ["dsh", "DSH ACP Multi", dsh],
 ]) {
   const id = `${agent}-multi`;
   const outdir = join("dist", id);
   await mkdir(outdir, { recursive: true });
   await copyFile("../../../LICENSE", join(outdir, "LICENSE"));
   await copyFile("README.md", join(outdir, "README.md"));
+  if (agent === "dsh")
+    await copyFile(
+      "node_modules/@hugeicons/core-free-icons/LICENSE.md",
+      join(outdir, "LICENSE-Hugeicons.md"),
+    );
+  await writeFile(join(outdir, "icon.svg"), multiIcon(icon));
   const manifest = {
     name: `bb-plugin-${id}`,
     version,
@@ -24,7 +47,7 @@ for (const [agent, displayName] of [
     keywords: ["bb-plugin"],
     bb: {
       name: displayName,
-      branding: { icon: "Layers" },
+      branding: { icon: "./icon.svg" },
       description: `${displayName} reads instructions and skills from the active project folders.`,
       server: "./server.js",
       host: "./host.js",

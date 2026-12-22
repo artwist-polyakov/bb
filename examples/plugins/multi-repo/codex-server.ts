@@ -6,7 +6,7 @@ export default function plugin(bb: BbPluginApi) {
   bb.providers.register({
     id: "codex-multi",
     displayName: "Codex Multi",
-    icon: "Folder",
+    icon: "./icon.svg",
     strings: {
       signInHint: "Run `codex` on the machine to sign in.",
       expiredHint: "Run `codex login` on the machine, then reload.",
