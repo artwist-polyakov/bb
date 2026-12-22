@@ -9,6 +9,10 @@ const codex = await readFile(
   "../../../plugins/provider-codex/icons/codex.svg",
   "utf8",
 );
+const omp = await readFile(
+  "../../../plugins/provider-acp/icons/omp.svg",
+  "utf8",
+);
 const dsh = `<g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
   ${toolbox.map(([, { d }]) => `<path d="${d}"/>`).join("\n  ")}
 </g>`;
@@ -25,6 +29,11 @@ const { version } = JSON.parse(await readFile("package.json", "utf8"));
 for (const [agent, displayName, icon] of [
   ["codex", "Codex Multi", codex],
   ["dsh", "DSH ACP Multi", dsh],
+  [
+    "omp",
+    "OMP Multi",
+    `<g transform="translate(-3 0) scale(.83 1)">${omp}</g>`,
+  ],
 ]) {
   const id = `${agent}-multi`;
   const outdir = join("dist", id);
